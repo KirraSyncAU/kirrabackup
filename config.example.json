@@ -1,0 +1,38 @@
+{
+  "jobs": [
+    {
+      "name": "Immich to backup hub",
+      "type": "immich",
+      "source": "/mnt/photos/immich/upload",
+      "destination": "/mnt/backup-hub/immich-backup",
+      "mode": "incremental",
+      "schedule": "daily",
+      "time": "02:00",
+      "exclude": ["thumbs/**", "encoded-video/**", "profile/**"],
+      "db_dump_cmd": "docker exec immich_postgres pg_dump -U postgres immich | gzip > /mnt/backup-hub/immich-backup/db-dump.sql.gz",
+      "transfers": 4,
+      "checksum": false
+    },
+    {
+      "name": "Documents",
+      "type": "folder",
+      "source": "/home/user/Documents",
+      "destination": "remote:backups/documents",
+      "mode": "incremental",
+      "schedule": "daily",
+      "time": "03:00",
+      "exclude": ["*.tmp", "~$*"],
+      "bwlimit": "10M",
+      "transfers": 4
+    },
+    {
+      "name": "Weekly full snapshot",
+      "type": "folder",
+      "source": "/srv/data",
+      "destination": "/mnt/backup/snapshots",
+      "mode": "full",
+      "schedule": "weekly",
+      "time": "01:00"
+    }
+  ]
+}

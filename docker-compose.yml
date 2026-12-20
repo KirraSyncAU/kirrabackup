@@ -1,0 +1,12 @@
+services:
+  kirrabackup:
+    build: .
+    container_name: kirrabackup
+    restart: unless-stopped
+    ports:
+      - "8766:8766"
+    volumes:
+      - ./config.json:/app/config.json
+      # Add your source (read-only) and destination mounts, e.g.:
+      # - /mnt/photos:/data/photos:ro
+      # - /mnt/backup:/data/backup

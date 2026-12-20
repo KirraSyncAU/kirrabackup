@@ -1,0 +1,83 @@
+<p align="center"><img src="assets/icon.webp" width="160" alt="KirraBackup icon"></p>
+
+# KirraBackup
+
+Safe automatic backup and restore for self-hosted Immich and
+local/network folders — rclone engine, scheduled incremental/full
+backups, simple web dashboard. **Originals untouched, no deletes by
+default.**
+
+By [Kirra Sync AU](https://kirrasync.au) — Syncing Technology for You.
+Concept, idea and project management — Rasel Mahmud.
+
+## Features
+
+- **Jobs:** any source → destination: local folders, SMB/NFS mounts,
+  or rclone remotes (SFTP, S3, cloud drives, ...).
+- **Modes:** Incremental (default, only changed files, never deletes),
+  Full (dated snapshot folder), Mirror (`rclone sync`, deletes extras —
+  only when explicitly chosen, with confirmation in the GUI).
+- **Schedules:** hourly, daily, weekly, or custom cron, with
+  missed-run catch-up. Run now and pause per job.
+- **Immich preset:** backs up the library/upload files plus a Postgres
+  database dump (`db_dump_cmd`) together, so a restore target can
+  become the main Immich with albums, faces and users intact.
+- **Basic presets** for new users (Photos/Immich, Documents, Whole
+  folder) with sensible defaults; **advanced options** for exclude
+  patterns, bandwidth limit, transfers and checksum.
+- **Dashboard:** job cards with status, last run, files, size and log
+  tail; add/edit jobs from the GUI.
+- Python standard library only, no dependencies. If rclone is not
+  installed, local-path jobs use a built-in copy engine with the same
+  no-delete semantics.
+
+> **Security:** v1 has no login. Run on a trusted LAN only and never
+> port-forward the dashboard. Add login before any wider exposure.
+
+## Quick start
+
+```bash
+cp config.example.json config.json   # edit paths for your setup
+python3 app.py                       # http://localhost:8766/
+python3 app.py --demo                # try it with demo folders
+```
+
+Requires Python 3.9+ and [rclone](https://rclone.org) for network /
+remote destinations.
+
+## Docker
+
+```bash
+cp config.example.json config.json   # edit, add volume mounts in compose
+docker compose up -d --build         # http://localhost:8766/
+```
+
+## Proxmox LXC
+
+```bash
+# On the Proxmox host (creates CT 121 by default):
+bash lxc/create-proxmox-lxc.sh
+# Inside a Debian/Ubuntu container:
+bash lxc/install-in-lxc.sh
+```
+
+## Configuration
+
+Jobs live in `config.json` (see `config.example.json`). Each job:
+`name`, `type` (`folder` or `immich`), `source`, `destination`,
+`mode` (`incremental`/`full`/`mirror`), `schedule`
+(`hourly`/`daily`/`weekly`/`custom`), `time` (`"02:00"`), `cron`,
+`exclude` (patterns), `bwlimit`, `transfers`, `checksum`, and for
+Immich `db_dump_cmd`. Keep your real `config.json` private — it is
+git-ignored.
+
+## Restore
+
+Point the target Immich at the backed-up library files and restore the
+database dump into its Postgres, or copy a folder job's destination
+back with rclone. A guided one-tap restore in the dashboard is on the
+roadmap.
+
+## Licence
+
+MIT — see [LICENSE](LICENSE). Copyright Rasel Mahmud.
