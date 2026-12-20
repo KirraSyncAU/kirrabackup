@@ -38,6 +38,33 @@ Concept, idea and project management — Rasel Mahmud.
 > **Security:** v1 has no login. Run on a trusted LAN only and never
 > port-forward the dashboard. Add login before any wider exposure.
 
+## Quick install (Debian/Ubuntu)
+
+One command, CasaOS-style — installs Python, downloads KirraBackup to
+`/opt/kirrabackup`, creates a systemd service and starts it:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/KirraSyncAU/kirrabackup/main/install.sh | sudo bash
+```
+
+Then open `http://<host>:8766/` on your LAN.
+
+Options: `--with-docker` / `--no-docker`, `--branch NAME`, `--dry-run`
+(print actions, change nothing), `--uninstall` (add `--purge` to also
+delete `/opt/kirrabackup`). Re-running the installer updates in place and
+preserves `config.json` and state.
+
+Manual install:
+
+```bash
+git clone https://github.com/KirraSyncAU/kirrabackup.git
+cd kirrabackup
+cp config.example.json config.json   # edit as needed
+python3 app.py                       # http://localhost:8766/
+```
+
+> LAN only: no login in v1 — never port-forward port 8766.
+
 ## Quick start
 
 ```bash
