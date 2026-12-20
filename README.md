@@ -7,6 +7,10 @@ local/network folders — rclone engine, scheduled incremental/full
 backups, simple web dashboard. **Originals untouched, no deletes by
 default.**
 
+## Screenshot
+
+![KirraBackup dashboard (demo data)](docs/screenshot-dashboard.png)
+
 By [Kirra Sync AU](https://kirrasync.au) — Syncing Technology for You.
 Concept, idea and project management — Rasel Mahmud.
 
