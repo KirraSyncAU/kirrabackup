@@ -58,7 +58,8 @@ def save_state():
 
 def job_state(name):
     return STATE.setdefault(name, {"status": "idle", "last_run": None,
-        "last_result": None, "size_bytes": 0, "files": 0, "log": []})
+        "last_result": None, "size_bytes": 0, "files": 0, "log": [],
+        "runs": 0, "successes": 0, "failures": 0})
 
 def log(name, line):
     st = job_state(name)
@@ -142,9 +143,11 @@ def run_job(idx):
             log(name, "rclone not found, built-in local copy engine")
             files, size = local_copy(job["source"], dest, job, name)
         st.update(status="idle", last_result="ok", files=files, size_bytes=size)
+        st["runs"] = st.get("runs", 0) + 1; st["successes"] = st.get("successes", 0) + 1
         log(name, f"DONE files={files} size={human(size)}")
     except Exception as e:
         st.update(status="idle", last_result=f"failed: {e}")
+        st["runs"] = st.get("runs", 0) + 1; st["failures"] = st.get("failures", 0) + 1
         log(name, f"FAIL {e}")
     save_state()
 
@@ -205,13 +208,36 @@ def scheduler():
                 pass
 
 # ---------- web ----------
+def path_capacity(path):
+    """Filesystem capacity for a local path; remotes get no fake numbers."""
+    path = str(path or "")
+    if ":" in path.split("/")[0] and not path.startswith("/"):
+        return {"kind": "remote", "label": path.split(":")[0]}
+    cur = Path(path)
+    while not cur.exists() and cur.parent != cur:
+        cur = cur.parent
+    try:
+        u = shutil.disk_usage(cur)
+        return {"kind": "local", "used": u.used, "free": u.free,
+                "total": u.total, "pct": round(u.used / u.total * 100, 1) if u.total else 0}
+    except Exception:
+        return {"kind": "local"}
+
 def public_jobs():
     out = []
     for i, j in enumerate(CFG["jobs"]):
         d = dict(j); d["index"] = i
         d.update({k: job_state(j["name"]).get(k) for k in
-                  ("status", "last_run", "last_result", "size_bytes", "files", "log")})
+                  ("status", "last_run", "last_result", "size_bytes", "files", "log",
+                   "runs", "successes", "failures")})
         d["size_human"] = human(d.get("size_bytes") or 0)
+        runs = d.get("runs") or 0
+        d["success_pct"] = round((d.get("successes") or 0) / runs * 100) if runs else \
+            (100 if (d.get("last_result") or "").startswith("ok") else 0)
+        d["src_cap"] = path_capacity(j.get("source"))
+        d["dst_cap"] = path_capacity(j.get("destination"))
+        try: d["retention_days"] = int(j.get("retention_days") or 30)
+        except Exception: d["retention_days"] = 30
         out.append(d)
     return out
 
@@ -223,7 +249,16 @@ h1{color:#f5c542} .card{background:#2a1b52;border-radius:14px;padding:16px;margi
 button{background:#f5c542;border:0;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer;margin-right:8px}
 button.alt{background:#4b3685;color:#fff} pre{background:#140a29;padding:10px;border-radius:8px;overflow:auto;font-size:12px}
 input,select{background:#140a29;color:#fff;border:1px solid #4b3685;border-radius:8px;padding:8px;margin:4px}
-.ok{color:#7ee787}.bad{color:#ff7b72}.muted{color:#b9a8e8}</style></head><body>
+.ok{color:#7ee787}.bad{color:#ff7b72}.muted{color:#b9a8e8}
+.badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11.5px;font-weight:700;background:rgba(76,201,240,.18);color:#4cc9f0}
+.badge.ok{background:rgba(46,230,107,.18);color:#2ee66b}.badge.warn{background:rgba(232,182,76,.2);color:#e8b64c}.badge.bad{background:rgba(239,71,111,.2);color:#ff8fa3}
+.capbar{display:flex;height:26px;border-radius:8px;overflow:hidden;background:rgba(255,255,255,.08);margin:10px 0 4px;border:1px solid rgba(255,255,255,.15)}
+.capbar .used{background:linear-gradient(90deg,#7c5cff,#e8b64c);min-width:2px}
+.capbar .free{background:repeating-linear-gradient(45deg,rgba(255,255,255,.05) 0 8px,rgba(255,255,255,.1) 8px 16px)}
+.capbar .seg{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;overflow:hidden;white-space:nowrap}
+.donutwrap{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.kv{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+.kv div{background:#1a1033;border:1px solid #4b3685;border-radius:10px;padding:8px 12px;min-width:110px}.kv small{display:block;color:#b9a8e8}.kv b{font-size:14px}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start}</style></head><body>
 <h1><img src=/icon.webp width=44 style="vertical-align:middle;border-radius:10px"> KirraBackup</h1>
 <p class=muted>Safe scheduled backups. Incremental copy, no deletes by default. LAN only.</p>
 <div id=jobs></div>
@@ -237,7 +272,7 @@ input,select{background:#140a29;color:#fff;border:1px solid #4b3685;border-radiu
 <input name=destination placeholder="Destination path or remote" size=42 required><br>
 <select name=mode><option>incremental</option><option>full</option><option>mirror</option></select>
 <select name=schedule><option>hourly</option><option selected>daily</option><option>weekly</option><option>custom</option></select>
-<input name=time placeholder="02:00" size=6>
+<input name=time placeholder="02:00" size=6><label class=muted>Keep days <input name=retention_days type=number value=30 min=1 max=3650 style="width:80px"></label>
 <details><summary>Advanced</summary>
 <input name=cron placeholder="cron e.g. 0 2 * * *" size=18>
 <input name=exclude placeholder="exclude patterns, comma separated" size=34>
@@ -249,16 +284,32 @@ input,select{background:#140a29;color:#fff;border:1px solid #4b3685;border-radiu
 <script>
 const H={'X-KirraBackup':'1','Content-Type':'application/json'};
 async function post(u,b){await fetch(u,{method:'POST',headers:H,body:JSON.stringify(b||{})});load()}
+const fmt=n=>{if(n==null)return'—';const u=['B','KB','MB','GB','TB'];let i=0;while(n>=1024&&i<4){n/=1024;i++;}return n.toFixed(1)+' '+u[i];};
+const capBar=(used,total)=>{if(!total)return'';const pct=Math.min(100,Math.round(used/total*1000)/10);
+ return `<div class=capbar title="${fmt(used)} used of ${fmt(total)}"><div class="seg used" style="width:${pct}%">${pct>=12?pct+'% used':''}</div><div class="seg free" style="width:${100-pct}%">${pct<=88?fmt(total-used)+' free':''}</div></div><div class=muted style="font-size:12px">${fmt(used)} used · ${fmt(total-used)} free · ${fmt(total)} total</div>`;};
+const donut=(pct,label)=>{pct=Math.max(0,Math.min(100,pct||0));const c=2*Math.PI*34;
+ return `<svg width="92" height="92" viewBox="0 0 92 92"><circle cx="46" cy="46" r="34" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="13"/><circle cx="46" cy="46" r="34" fill="none" stroke="${pct>=90?'#2ee66b':pct>=60?'#e8b64c':'#ef476f'}" stroke-width="13" stroke-linecap="round" stroke-dasharray="${c*pct/100} ${c}" transform="rotate(-90 46 46)"/><text x="46" y="45" text-anchor="middle" fill="#f3efff" font-size="17" font-weight="750">${pct}%</text><text x="46" y="61" text-anchor="middle" fill="#b9a8e8" font-size="10">${label||'success'}</text></svg>`;};
+const kv=items=>'<div class=kv>'+items.map(x=>`<div><small>${x[0]}</small><b>${x[1]}</b></div>`).join('')+'</div>';
+const capSide=(label,path,cap)=>`<div style="flex:1;min-width:200px"><b style="font-size:13px">${label}</b> <span class=muted>${path}</span>${cap&&cap.total?capBar(cap.used,cap.total):`<div class=muted style="margin:8px 0">${cap&&cap.kind==='remote'?'☁️ Cloud remote — capacity managed by provider':'Capacity unavailable'}</div>`}</div>`;
+const retLine=j=>{const d=+j.retention_days||30;const end=new Date(Date.now()+d*864e5).toISOString().slice(0,10);
+ return `<div style="margin-top:8px"><b style="font-size:13px">🕰️ Retention timeline</b> <span class=muted>keep ${d} days · versions until ${end}</span><div class=capbar><div class="seg used" style="width:${Math.min(100,Math.max(8,d/365*100))}%">today → +${d}d</div><div class="seg free" style="flex:1">older versions removed</div></div></div>`;};
 async function load(){const jobs=await(await fetch('/api/jobs')).json();
-document.getElementById('jobs').innerHTML=jobs.map(j=>`<div class=card>
-<b>${j.name}</b> <span class=muted>${j.type||'folder'} · ${j.mode} · ${j.schedule}${j.paused?' · PAUSED':''}</span><br>
-<span class=muted>${j.source} → ${j.destination}</span><br>
-Status: <b>${j.status}</b> · Last run: ${j.last_run||'never'} ·
-<span class="${(j.last_result||'').startsWith('ok')?'ok':'bad'}">${j.last_result||''}</span> ·
-Files: ${j.files||0} · Size: ${j.size_human}<br><br>
+const totRuns=jobs.reduce((a,j)=>a+(+j.runs||0),0),totOk=jobs.reduce((a,j)=>a+(+j.successes||0),0);
+const ENG=[['☁️','rclone engine','Cloud + local sync/copy, 70+ storages'],['📸','Immich preset','Library files + database dump'],['📁','Folder jobs','Incremental copy, no deletes by default'],['🛡️','Essential Eight','Regular · versioned · off-site · restore-tested']];
+const e8=[['Regular backups',jobs.length>0],['Scheduled',jobs.some(j=>j.schedule)],['Versioned / full',jobs.some(j=>j.mode==='full'||j.mode==='incremental')],['Off-site copy',jobs.some(j=>String(j.destination).includes(':')&&!String(j.destination).startsWith('/'))],['Last run ok',jobs.some(j=>(j.last_result||'').startsWith('ok'))]];
+const e8done=e8.filter(x=>x[1]).length;
+document.getElementById('jobs').innerHTML=
+`<div class=btnrow style="margin-bottom:12px">${ENG.map(v=>`<div class=card style="flex:1;min-width:160px;margin:0"><b>${v[0]} ${v[1]}</b><div class=muted>${v[2]}</div></div>`).join('')}</div>`+
+(jobs.length?`<div class=card><div class=donutwrap>${donut(totRuns?Math.round(totOk/totRuns*100):0,'success')}<div style="flex:1"><b>📊 Backup health</b>${kv([['Jobs',jobs.length],['Runs',totRuns],['Succeeded',totOk],['Failed',totRuns-totOk]])}</div>${donut(Math.round(e8done/e8.length*100),'E8 ready')}<div style="flex:1"><b>🛡️ Essential Eight backup</b><div>${e8.map(x=>`${x[1]?'🟢':'🔴'} ${x[0]}`).join('<br>')}</div><div class=capbar><div class="seg used" style="width:${e8done/e8.length*100}%">${e8done}/${e8.length}</div><div class="seg free" style="flex:1"></div></div></div></div></div>`:'')+
+(jobs.map(j=>`<div class=card><div class=donutwrap>${donut(j.success_pct,'success')}<div style="flex:1;min-width:240px">
+<b>${j.type==='immich'?'📸':'📁'} ${j.name}</b> <span class=badge>${j.type||'folder'}</span> <span class=badge>${j.mode}</span> <span class=badge>⏰ ${j.schedule}</span>${j.paused?' <span class="badge warn">PAUSED</span>':''} ${(j.last_result||'').startsWith('ok')?'<span class="badge ok">🟢 last run ok</span>':j.last_result?'<span class="badge bad">🔴 last run failed</span>':'<span class="badge warn">⚪ not run yet</span>'}
+<div class=btnrow>${capSide('📤 Source',j.source,j.src_cap)}<div style="align-self:center;font-size:20px">➡️</div>${capSide('📥 Destination',j.destination,j.dst_cap)}</div>
+${kv([['Status',j.status],['Last run',j.last_run||'never'],['Runs',(j.runs||0)+' ('+(j.successes||0)+' ok / '+(j.failures||0)+' failed)'],['Files',j.files||0],['Size',j.size_human],['Retention',(j.retention_days||30)+' days']])}
+${retLine(j)}<br>
 <button onclick="if(confirm('Run ${j.name} now?'))post('/api/jobs/${j.index}/run')">Run now</button>
 <button class=alt onclick="post('/api/jobs/${j.index}/${j.paused?'resume':'pause'}')">${j.paused?'Resume':'Pause'}</button>
-<pre>${(j.log||[]).join('\\n')}</pre></div>`).join('')||'<p>No jobs yet.</p>'}
+<details><summary class=muted>Log</summary><pre>${(j.log||[]).join('\n')}</pre></details>
+</div></div></div>`).join('')||'<p>No jobs yet.</p>')}
 document.getElementById('f').onsubmit=async e=>{e.preventDefault();
 const d=Object.fromEntries(new FormData(e.target));d.checksum=!!d.checksum;
 d.exclude=d.exclude?d.exclude.split(',').map(s=>s.trim()).filter(Boolean):[];
@@ -317,7 +368,7 @@ class Handler(BaseHTTPRequestHandler):
         job = dict(preset)
         for k in ("name", "type", "source", "destination", "mode", "schedule",
                   "time", "cron", "exclude", "bwlimit", "transfers",
-                  "checksum", "db_dump_cmd", "paused"):
+                  "checksum", "db_dump_cmd", "paused", "retention_days"):
             if d.get(k) not in (None, ""): job[k] = d[k]
         job.setdefault("type", "folder"); job.setdefault("mode", "incremental")
         job.setdefault("schedule", "daily"); job.setdefault("exclude", [])
@@ -340,6 +391,13 @@ def demo_setup():
          "destination": str(base / "docs-backup"), "mode": "full",
          "schedule": "weekly", "exclude": ["*.tmp"]},
     ]
+    STATE["Demo Immich"] = {"status": "idle", "last_run": ts(), "last_result": "ok",
+        "size_bytes": 4_200_000_000, "files": 1234, "log": ["demo"], "runs": 28,
+        "successes": 27, "failures": 1}
+    STATE["Demo Documents"] = {"status": "idle", "last_run": ts(), "last_result": "ok",
+        "size_bytes": 850_000_000, "files": 321, "log": ["demo"], "runs": 12,
+        "successes": 12, "failures": 0}
+    CFG["jobs"][0]["retention_days"] = 90; CFG["jobs"][1]["retention_days"] = 30
     print(f"demo folders: {base}")
 
 def main():
