@@ -9,7 +9,11 @@ default.**
 
 ## Screenshot
 
-![KirraBackup dashboard (demo data)](docs/screenshot-dashboard.png)
+![KirraBackup dashboard (demo data)](docs/screenshot-dashboard.svg)
+
+![KirraBackup & Sync in KirraNAS — unified jobs, Essential Eight checklist, Windows agent (demo data)](docs/screenshot-kirranas-module.svg)
+
+**Testing:** step-by-step test guide with expected results — [TESTING.md](TESTING.md).
 
 KirraSyncAU builds open, secure, subscription-free software. KirraBackup is led by founder Rasel Mahmud — concept, product vision and project management — with development executed by Ashi and Arizrah as part of the KirraSyncAU team.
 
