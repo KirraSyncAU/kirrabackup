@@ -127,3 +127,7 @@ roadmap.
 ## Licence
 
 MIT — see [LICENSE](LICENSE). Copyright Rasel Mahmud.
+
+## Copyright
+
+Copyright and takedown notices: see [COPYRIGHT.md](COPYRIGHT.md) — contact **KirraSyncAU@gmail.com**.
