@@ -10,3 +10,4 @@ GUI rclone backup app: local/network folder backup jobs + Immich preset.
 - Modes: Incremental (default, only changed files), Full (re-copy all, dated snapshot folder), Mirror/sync (advanced, confirmation).
 - Basic mode: recommended presets (Photos/Immich, Documents, Whole folder) with sensible schedule+incremental defaults.
 - Advanced mode: rclone flags, exclusions, bandwidth, transfers, checksum, retention/versions.
+- Roadmap/architecture (rclone+Duplicati+UrBackup, Essential Eight, Windows agent, KirraNAS integration): docs/ARCHITECTURE.md

@@ -11,8 +11,19 @@ default.**
 
 ![KirraBackup dashboard (demo data)](docs/screenshot-dashboard.png)
 
-By [Kirra Sync AU](https://kirrasync.au) — Syncing Technology for You.
-Concept, idea and project management — Rasel Mahmud.
+KirraSyncAU builds open, secure, subscription-free software. KirraBackup is led by founder Rasel Mahmud — concept, product vision and project management — with development executed by Ashi and Arizrah as part of the KirraSyncAU team.
+
+## Vision: one backup product, three engines
+
+KirraBackup combines **rclone** (cloud sync/mount, crypt encryption,
+Windows agent), **Duplicati** (encrypted, deduplicated, versioned
+backup) and **UrBackup** (PC file + whole-disk image client/server) —
+all upstream, credited, never forked — under one unified job model
+with **Essential Eight** regular-backup mapping and 3-2-1 checks.
+Architecture and roadmap: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+KirraBackup also ships integrated in
+[KirraNAS OS](https://github.com/KirraSyncAU/KirraNAS) as the
+KirraBackup & Sync module.
 
 ## Features
 
