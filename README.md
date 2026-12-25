@@ -50,7 +50,7 @@ KirraBackup & Sync module.
   installed, local-path jobs use a built-in copy engine with the same
   no-delete semantics.
 
-> **Security:** v1 has no login. Run on a trusted LAN only and never
+> **Security:** first run opens the setup wizard (`/setup`): create your own admin login, or explicitly continue without login on a trusted LAN only and never
 > port-forward the dashboard. Add login before any wider exposure.
 
 ## Quick install (Debian/Ubuntu)
@@ -78,7 +78,7 @@ cp config.example.json config.json   # edit as needed
 python3 app.py                       # http://localhost:8766/
 ```
 
-> LAN only: no login in v1 — never port-forward port 8766.
+> LAN only — never port-forward port 8766. First run: setup wizard at `/setup` (own admin login, or continue without login on a trusted LAN). Behind KirraNAS, its gatekeeper login is in front.
 
 ## Quick start
 

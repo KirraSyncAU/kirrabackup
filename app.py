@@ -7,11 +7,14 @@ mirror (rclone sync) only when a job explicitly sets mode=mirror.
 Python standard library only. If rclone is not installed, local-path
 jobs fall back to a built-in copy engine with the same semantics.
 
-WARNING: no login in v1. Trusted LAN only, never port-forward.
+First-run setup wizard (/setup): create your own admin login, or
+explicitly continue without login on a trusted LAN only (never
+port-forward). Behind KirraNAS, its gatekeeper login is in front.
 
 Usage: python3 app.py [--config config.json] [--port 8766] [--demo]
 """
-import argparse, json, os, re, shutil, subprocess, threading, time
+import argparse, hashlib, hmac, html, json, os, re, secrets, shutil, subprocess, threading, time
+from urllib.parse import parse_qs, urlparse
 from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -19,6 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 LOCK = threading.Lock()
 CFG = {"jobs": []}
+SESSIONS = {}
 CFG_PATH = ROOT / "config.json"
 STATE_PATH = ROOT / "state.json"
 STATE = {}
@@ -41,6 +45,7 @@ def load_config():
     if CFG_PATH.exists():
         CFG = json.loads(CFG_PATH.read_text())
     CFG.setdefault("jobs", [])
+    CFG.setdefault("setup_done", False)
 
 def save_config():
     if not DEMO:
@@ -318,24 +323,143 @@ await post('/api/jobs',d);e.target.reset()};
 load();setInterval(load,15000);
 </script></body></html>"""
 
+# ---------------------------------------------------------- first-run setup
+# Rasel 25 Dec 2026: setup wizard after installation / from the login
+# screen for every Kirra app. KirraBackup had no login (trusted LAN);
+# now: create your own admin (login then required), or explicitly
+# continue without login. Existing no-login installs have no account
+# to sign in with first, so run setup promptly via KirraNAS gate/LAN —
+# until an admin exists the old trusted-LAN model applies.
+def _hash_pw(pw, salt=None):
+    salt=salt or secrets.token_hex(16)
+    return {"salt":salt,"hash":hashlib.pbkdf2_hmac(
+        "sha256",pw.encode(),bytes.fromhex(salt),200_000).hex()}
+def _check_pw(pw, rec):
+    try: return hmac.compare_digest(_hash_pw(pw,rec["salt"])["hash"],rec["hash"])
+    except Exception: return False
+def setup_state():
+    has_admin=bool((CFG.get("admin") or {}).get("hash"))
+    return {"needs_setup": not has_admin and not CFG.get("setup_done"),
+            "fresh": not has_admin and not CFG.get("jobs") and not CFG.get("setup_done"),
+            "has_admin": has_admin}
+def create_own_admin(username, password, confirm):
+    username=(username or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9._-]{2,32}",username):
+        return {"ok":False,"error":"Username: 2-32 letters, numbers, . _ or -"}
+    if len(password or "")<8:
+        return {"ok":False,"error":"Password must be at least 8 characters."}
+    if password!=confirm:
+        return {"ok":False,"error":"Passwords do not match — type the same password twice."}
+    CFG["admin"]={"username":username, **_hash_pw(password)}
+    CFG["setup_done"]=True; save_config()
+    try: os.chmod(CFG_PATH,0o600)
+    except OSError: pass
+    return {"ok":True,"username":username}
+def auth_page(title, err="", setup=False):
+    form=(f'<form method=POST action=/setup><input name=username placeholder=Username required>'
+          '<input name=password type=password placeholder="Password (8+ characters)" required>'
+          '<input name=confirm type=password placeholder="Repeat password" required>'
+          '<button>Create admin &amp; open KirraBackup</button></form>'
+          '<form method=POST action=/setup/skip><button style="background:#4a3a7a;color:#fff">'
+          'Continue without login (trusted LAN only)</button></form>'
+          '<p class=muted>Behind KirraNAS? Its login already guards this app; '
+          'an own account adds a second lock for direct access.</p>'
+          if setup else
+          '<form method=POST action=/login><input name=username placeholder=Username required>'
+          '<input name=password type=password placeholder=Password required>'
+          '<button>Login</button></form>')
+    return (f'<!doctype html><html><head><meta charset=utf-8>'
+      '<meta name=viewport content="width=device-width,initial-scale=1">'
+      f'<title>{title}</title><style>body{{font-family:system-ui;background:#17102b;'
+      'color:#fff;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px}'
+      '.card{background:#241a45;padding:28px;border-radius:16px;max-width:440px;width:100%}'
+      'input,button{display:block;margin:10px 0;padding:11px;width:100%;border-radius:8px;box-sizing:border-box}'
+      'button{background:#e8b64c;border:0;font-weight:700;cursor:pointer}'
+      '.muted{color:#cbbcff;font-size:13px}.err{color:#ff9d9d}</style></head>'
+      f'<body><div class=card><h1>💾 KirraBackup</h1><p>{title}</p>'
+      f'<p class=err>{html.escape(err)}</p>{form}</div></body></html>')
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
-    def send_body(self, code, body, ctype="text/html"):
+    def send_body(self, code, body, ctype="text/html", headers=None):
         b = body if isinstance(body, bytes) else body.encode()
         self.send_response(code); self.send_header("Content-Type", ctype)
+        for k,v in (headers or {}).items(): self.send_header(k,v)
         self.send_header("Content-Length", str(len(b))); self.end_headers()
         self.wfile.write(b)
+    def session(self):
+        m=re.search(r"kirrabackup=([A-Za-z0-9_-]+)", self.headers.get("Cookie",""))
+        return SESSIONS.get(m.group(1)) if m else None
+    def authed(self):
+        return DEMO or not setup_state()["has_admin"] or bool(self.session())
+    def redirect(self, loc, cookie=None):
+        h={"Location":loc}
+        if cookie: h["Set-Cookie"]=cookie
+        self.send_body(302,"",headers=h)
     def do_GET(self):
-        if self.path == "/":
+        path=urlparse(self.path).path
+        if path == "/setup":
+            if DEMO or not setup_state()["needs_setup"]:
+                return self.redirect("/" if self.authed() else "/login")
+            return self.send_body(200, auth_page(
+                "Setup wizard — first time here? Create your own admin, "
+                "or continue without login.", setup=True))
+        if path == "/login":
+            if setup_state()["needs_setup"] and not DEMO:
+                return self.redirect("/setup")
+            if self.authed(): return self.redirect("/")
+            return self.send_body(200, auth_page("Sign in with your KirraBackup account."))
+        if path == "/logout":
+            return self.redirect("/login","kirrabackup=; Max-Age=0; Path=/")
+        if not self.authed():
+            if path.startswith("/api/"):
+                return self.send_body(401, json.dumps({"error":"login required"}),
+                                      "application/json")
+            return self.redirect("/login")
+        if path == "/" and setup_state()["fresh"] and not DEMO:
+            return self.redirect("/setup")
+        if path == "/":
             self.send_body(200, PAGE)
-        elif self.path == "/api/jobs":
+        elif path == "/api/jobs":
             self.send_body(200, json.dumps(public_jobs()), "application/json")
-        elif self.path == "/icon.webp":
+        elif path == "/icon.webp":
             p = ROOT / "assets" / "icon.webp"
             self.send_body(200, p.read_bytes() if p.exists() else b"", "image/webp")
         else:
             self.send_body(404, "not found")
     def do_POST(self):
+        path=urlparse(self.path).path
+        if path in ("/setup","/setup/skip","/login"):
+            length=int(self.headers.get("Content-Length") or 0)
+            form={k:v[0] for k,v in parse_qs(
+                self.rfile.read(length).decode(errors="replace")).items()}
+            if path=="/setup/skip":
+                if setup_state()["needs_setup"]:
+                    CFG["setup_done"]=True; save_config()
+                return self.redirect("/")
+            if path=="/setup":
+                if DEMO or not setup_state()["needs_setup"]:
+                    return self.send_body(409, auth_page("Setup is already done — please sign in."))
+                r=create_own_admin(form.get("username",""),form.get("password",""),
+                                   form.get("confirm",""))
+                if not r["ok"]:
+                    return self.send_body(400, auth_page("Setup wizard",r["error"],setup=True))
+                token=secrets.token_urlsafe(24); SESSIONS[token]={"username":r["username"]}
+                return self.redirect("/",
+                    f"kirrabackup={token}; HttpOnly; Path=/; SameSite=Lax")
+            rec=CFG.get("admin") or {}
+            if form.get("username")==rec.get("username") and \
+                    _check_pw(form.get("password",""),rec):
+                token=secrets.token_urlsafe(24)
+                SESSIONS[token]={"username":rec["username"]}
+                return self.redirect("/",
+                    f"kirrabackup={token}; HttpOnly; Path=/; SameSite=Lax")
+            return self.send_body(401, auth_page(
+                "Sign in with your KirraBackup account.",
+                "Login failed — check username/password."))
+        if not self.authed():
+            return self.send_body(401, json.dumps({"error":"login required"}),
+                                  "application/json")
         if self.headers.get("X-KirraBackup") != "1":
             return self.send_body(403, "cross-site POST blocked")
         length = int(self.headers.get("Content-Length") or 0)
