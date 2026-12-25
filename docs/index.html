@@ -1,0 +1,36 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KirraBackup & Sync — KirraSyncAU</title><meta name="description" content="Safe automatic backup and restore — rclone, Duplicati and UrBackup engines under one job model, Essential Eight aligned.">
+<style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0f1020;color:#eef;line-height:1.55}
+a{color:#8fd3ff}header{padding:56px 20px 36px;text-align:center;background:linear-gradient(135deg,#1b1e3f,#3a2560)}
+h1{font-size:2.6rem;margin:.2em 0}.tag{font-size:1.15rem;color:#cfd2ff;max-width:760px;margin:auto}
+main{max-width:980px;margin:auto;padding:24px 20px 60px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.card{background:#1a1c33;border:1px solid #33365e;border-radius:14px;padding:18px}.card h3{margin-top:0}
+.badge{display:inline-block;background:#e8b64c;color:#201a00;border-radius:999px;padding:2px 12px;font-weight:700;font-size:.85rem}
+.status{background:#23264a;border-left:5px solid #e8b64c;padding:14px 18px;border-radius:8px}
+pre{background:#080918;padding:16px;border-radius:10px;overflow:auto}code{font-family:ui-monospace,Menlo,monospace}
+.copy{background:#e8b64c;border:0;border-radius:8px;padding:9px 16px;font-weight:700;cursor:pointer}
+img.shot{width:100%;border-radius:12px;border:1px solid #33365e}figure{margin:24px 0}figcaption{color:#b9bce0;font-size:.92rem;text-align:center;margin-top:8px}
+.mock{background:#171936;border:1px dashed #e8b64c;border-radius:14px;padding:18px}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.tile{background:#22254d;border-radius:10px;padding:14px;text-align:center}.big{font-size:1.6rem;font-weight:800}
+footer{text-align:center;color:#b9bce0;padding:30px 20px;border-top:1px solid #33365e}.btn{display:inline-block;background:#7c5cff;color:#fff;padding:10px 18px;border-radius:9px;text-decoration:none;font-weight:700;margin:6px}</style></head><body>
+<header><span class="badge">KirraSyncAU · open source · no subscription</span>
+<h1>KirraBackup & Sync</h1><p class="tag">Safe automatic backup and restore — rclone, Duplicati and UrBackup engines under one job model, Essential Eight aligned.</p>
+<p><a class="btn" href="https://github.com/KirraSyncAU/kirrabackup">View on GitHub</a>
+<a class="btn" href="https://github.com/KirraSyncAU/kirrabackup/blob/main/README.md">Full README</a></p></header>
+<main><div class="status"><strong>Honest status:</strong> Phase 1. The standalone dashboard has no login in v1 — trusted LAN only, never port-forward it. In KirraNAS it sits behind the KirraNAS login. Originals are untouched and deletes are off by default.</div>
+<h2>What it does</h2><div class="grid"><div class="card"><h3>☁️ Three engines</h3><p>rclone (cloud sync), Duplicati (encrypted dedup) and UrBackup (PC file + image) — upstream, credited, never forked.</p></div><div class="card"><h3>📊 Visual health</h3><p>Engine cards, success donut, source→destination capacity bars and a retention timeline.</p></div><div class="card"><h3>📁 Browse, don&#x27;t type</h3><p>Pick source and destination folders (pools, mounts, home, cloud remotes) in a browse window.</p></div><div class="card"><h3>🛡️ Essential Eight</h3><p>Regular-backup mapping and 3-2-1 guidance with a visual checklist.</p></div><div class="card"><h3>🖼️ Immich preset</h3><p>Library files plus database dump together, so a restore can become the main Immich.</p></div><div class="card"><h3>🪟 Windows agent</h3><p>PowerShell agent option for backing up Windows PCs.</p></div></div><figure><img class="shot" src="screenshot-dashboard.svg" alt="KirraBackup dashboard"><figcaption>KirraBackup dashboard — sample/demo data, not a live system.</figcaption></figure><figure><img class="shot" src="screenshot-kirranas-module.svg" alt="KirraBackup in KirraNAS"><figcaption>KirraBackup in KirraNAS — sample/demo data, not a live system.</figcaption></figure><h2>Install</h2><pre><code>curl -fsSL https://raw.githubusercontent.com/KirraSyncAU/kirrabackup/main/install.sh | sudo bash</code></pre>
+<button class="copy" data-cmd="curl -fsSL https://raw.githubusercontent.com/KirraSyncAU/kirrabackup/main/install.sh | sudo bash">Copy install command</button><p>Then open http://&lt;host&gt;:8766/ on your LAN only. Or use the built-in KirraBackup &amp; Sync module in KirraNAS.</p>
+<h2>Family</h2><p>Part of the KirraSyncAU suite:
+<a href="https://kirrasyncau.github.io/KirraNAS/">KirraNAS</a> ·
+<a href="https://kirrasyncau.github.io/KirraNVR/">KirraNVR</a> ·
+<a href="https://kirrasyncau.github.io/KirraDisk/">KirraDisk</a> ·
+<a href="https://kirrasyncau.github.io/kirrabackup/">KirraBackup</a> ·
+<a href="https://kirrasyncau.github.io/KirraWatch/">KirraWatch</a> ·
+<a href="https://kirrasyncau.github.io/KirraGate/">KirraGate</a> ·
+<a href="https://kirrasyncau.github.io/KirraRMM/">KirraRMM</a></p>
+</main><footer><p>Concept, idea and project management — <strong>Rasel Mahmud</strong> (founder).
+Developed by Ashi and Arizrah, AI assistants on the KirraSyncAU team.
+Bundled upstream projects are credited in the repository and are never forked or rebranded.</p>
+<p>Copyright / takedown contact: <a href="mailto:KirraSyncAU@gmail.com">KirraSyncAU@gmail.com</a> · MIT licence (see repository).</p></footer>
+<script>document.querySelectorAll('.copy').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.cmd);b.textContent='Copied ✓'}catch(e){b.textContent='Select & copy manually'}setTimeout(()=>b.textContent='Copy install command',2500)})</script></body></html>
